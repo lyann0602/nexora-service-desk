@@ -1,0 +1,42 @@
+name: nexora-service-desk
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: nexora
+      POSTGRES_USER: nexora
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Execute scripts/setup.sh ou scripts/setup.ps1}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nexora -d nexora"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+    volumes:
+      - nexora_pgdata:/var/lib/postgresql/data
+    networks: [internal]
+  api:
+    build: ./api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: postgresql://nexora:${POSTGRES_PASSWORD:?Senha ausente}@db:5432/nexora
+      JWT_SECRET: ${JWT_SECRET:?Configure o segredo da sessão}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?Configure a senha dos usuários fictícios}
+      COOKIE_SECURE: 'false'
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [internal]
+  web:
+    build: ./web
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${NEXORA_PORT:-8080}:80"
+    depends_on: [api]
+    networks: [internal]
+volumes:
+  nexora_pgdata:
+networks:
+  internal:
